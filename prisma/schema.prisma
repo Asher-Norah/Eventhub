@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          Role           @default(ATTENDEE)
+  avatarUrl     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  events        Event[]        @relation("OrganizerEvents")
+  notifications Notification[] @relation("OrganizerNotifications")
+  bookings      Booking[]
+}
+
+enum Role {
+  ADMIN
+  ORGANIZER
+  ATTENDEE
+}
+
+model Event {
+  id            String         @id @default(cuid())
+  name          String
+  description   String
+  venue         String
+  date          DateTime
+  posterUrl     String?
+  status        EventStatus    @default(UPCOMING)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  organizerId   String
+  organizer     User           @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  ticketTypes   TicketType[]
+  bookings      Booking[]
+  notifications Notification[]
+}
+
+enum EventStatus {
+  UPCOMING
+  ONGOING
+  PAST
+}
+
+model TicketType {
+  id        String    @id @default(cuid())
+  name      String
+  price     Float
+  capacity  Int
+  sold      Int       @default(0)
+  createdAt DateTime  @default(now())
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookings  Booking[]
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  quantity     Int
+  totalPrice   Float
+  createdAt    DateTime      @default(now())
+  attendeeId   String
+  attendee     User          @relation(fields: [attendeeId], references: [id])
+  eventId      String
+  event        Event         @relation(fields: [eventId], references: [id])
+  ticketTypeId String
+  ticketType   TicketType    @relation(fields: [ticketTypeId], references: [id])
+  notification Notification?
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  message     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  organizerId String
+  organizer   User     @relation("OrganizerNotifications", fields: [organizerId], references: [id])
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id])
+  bookingId   String   @unique
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+}
