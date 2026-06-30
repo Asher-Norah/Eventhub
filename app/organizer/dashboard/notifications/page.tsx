@@ -10,12 +10,14 @@ type Notification = {
   read: boolean;
   createdAt: string;
   event: { id: string; name: string };
+  // booking is nullable — cancellation notifications have no linked booking
+  // (the booking row was deleted when the attendee cancelled)
   booking: {
     quantity: number;
     totalPrice: number;
     attendee: { name: string; email: string };
     ticketType: { name: string };
-  };
+  } | null;
 };
 
 function timeAgo(date: string) {
@@ -38,6 +40,7 @@ function avatarColor(name: string) {
   const idx = name.charCodeAt(0) % colors.length;
   return colors[idx];
 }
+
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,41 +87,69 @@ export default function NotificationsPage() {
         <div style={styles.emptyState}>
           <div style={styles.emptyIcon}>🔔</div>
           <h2 style={styles.emptyTitle}>No notifications yet</h2>
-          <p style={styles.emptyText}>When attendees book tickets to your events, you'll see it here.</p>
+          <p style={styles.emptyText}>When attendees book or cancel tickets to your events, you&apos;ll see it here.</p>
         </div>
       ) : (
         <div style={styles.list}>
-          {notifications.map((n) => (
-            <div key={n.id} style={{ ...styles.item, ...(n.read ? {} : styles.itemUnread) }}>
-              {/* Avatar */}
-              <div style={{ ...styles.avatar, background: avatarColor(n.booking.attendee.name) }}>
-                {initials(n.booking.attendee.name)}
-              </div>
+          {notifications.map((n) => {
+            // Booking notifications carry rich attendee/ticket data via n.booking.
+            // Cancellation notifications have booking === null — we just render
+            // the plain message string that was already written server-side.
+            const isCancellation = n.booking === null;
 
-              {/* Content */}
-              <div style={styles.itemContent}>
-                <p style={styles.itemText}>
-                  <strong style={styles.attendeeName}>{n.booking.attendee.name}</strong>
-                  {" "}booked{" "}
-                  <strong>{n.booking.quantity} {n.booking.ticketType.name}</strong>
-                  {" "}ticket{n.booking.quantity !== 1 ? "s" : ""} for{" "}
-                  <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
-                    {n.event.name}
-                  </Link>
-                </p>
-                <p style={styles.itemMeta}>
-                  <span style={styles.amount}>KES {n.booking.totalPrice.toLocaleString()}</span>
-                  <span style={styles.dot}>·</span>
-                  <span style={styles.email}>{n.booking.attendee.email}</span>
-                  <span style={styles.dot}>·</span>
-                  <span style={styles.time}>{timeAgo(n.createdAt)}</span>
-                </p>
-              </div>
+            return (
+              <div key={n.id} style={{ ...styles.item, ...(n.read ? {} : styles.itemUnread) }}>
+                {/* Avatar */}
+                {isCancellation ? (
+                  <div style={{ ...styles.avatar, background: "#fee2e2", color: "#dc2626" }} aria-hidden="true">✕</div>
+                ) : (
+                  <div style={{ ...styles.avatar, background: avatarColor(n.booking!.attendee.name) }}>
+                    {initials(n.booking!.attendee.name)}
+                  </div>
+                )}
 
-              {/* Unread dot */}
-              {!n.read && <div style={styles.unreadDot} aria-label="Unread" />}
-            </div>
-          ))}
+                {/* Content */}
+                <div style={styles.itemContent}>
+                  {isCancellation ? (
+                    <p style={styles.itemText}>
+                      {n.message}
+                      {" — "}
+                      <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
+                        view event
+                      </Link>
+                    </p>
+                  ) : (
+                    <p style={styles.itemText}>
+                      <strong style={styles.attendeeName}>{n.booking!.attendee.name}</strong>
+                      {" "}booked{" "}
+                      <strong>{n.booking!.quantity} {n.booking!.ticketType.name}</strong>
+                      {" "}ticket{n.booking!.quantity !== 1 ? "s" : ""} for{" "}
+                      <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
+                        {n.event.name}
+                      </Link>
+                    </p>
+                  )}
+
+                  <p style={styles.itemMeta}>
+                    {isCancellation ? (
+                      <span style={styles.cancelledTag}>Cancelled</span>
+                    ) : (
+                      <>
+                        <span style={styles.amount}>KES {n.booking!.totalPrice.toLocaleString()}</span>
+                        <span style={styles.dot}>·</span>
+                        <span style={styles.email}>{n.booking!.attendee.email}</span>
+                      </>
+                    )}
+                    <span style={styles.dot}>·</span>
+                    <span style={styles.time}>{timeAgo(n.createdAt)}</span>
+                  </p>
+                </div>
+
+                {/* Unread dot */}
+                {!n.read && <div style={styles.unreadDot} aria-label="Unread" />}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -157,6 +188,7 @@ const styles: Record<string, React.CSSProperties> = {
   eventLink: { color: "#1d4ed8", textDecoration: "none", fontWeight: 600 },
   itemMeta: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" as const, margin: 0 },
   amount: { fontSize: 12, fontWeight: 600, color: "#15803d", background: "#f0fdf4", padding: "1px 7px", borderRadius: 99 },
+  cancelledTag: { fontSize: 12, fontWeight: 600, color: "#dc2626", background: "#fff5f5", padding: "1px 7px", borderRadius: 99 },
   dot: { color: "#cbd5e1", fontSize: 12 },
   email: { fontSize: 12, color: "#94a3b8" },
   time: { fontSize: 12, color: "#94a3b8" },
