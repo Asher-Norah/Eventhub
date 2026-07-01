@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 async function getAdminUser() {
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
 
     const totalPrice = ticketType.price * quantity;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const booking = await tx.booking.create({
         data: { quantity, totalPrice, attendeeId, eventId, ticketTypeId },
       });
