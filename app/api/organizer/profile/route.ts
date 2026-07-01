@@ -12,7 +12,7 @@ export async function GET() {
           id: true,
           name: true,
           email: true,
-          profileImage: true,
+          avatarUrl: true,
           role: true,
         },
       }),
@@ -60,20 +60,20 @@ export async function PATCH(req: Request) {
 
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
-    const profileImage = String(body.profileImage || "").trim();
+    const avatarUrl = String(body.avatarUrl || body.profileImage || "").trim();
 
     const user = await prisma.user.update({
       where: { id: organizerId },
       data: {
         name,
         email,
-        profileImage: profileImage || null,
+        avatarUrl: avatarUrl || null,
       },
       select: {
         id: true,
         name: true,
         email: true,
-        profileImage: true,
+        avatarUrl: true,
       },
     });
 

@@ -31,6 +31,8 @@ model Event {
   name          String
   description   String
   venue         String
+  latitude      Float?
+  longitude     Float?
   date          DateTime
   posterUrl     String?
   status        EventStatus    @default(UPCOMING)
@@ -75,7 +77,6 @@ model Booking {
   notification Notification?
 }
 
-
 model Notification {
   id          String   @id @default(cuid())
   message     String
@@ -85,8 +86,8 @@ model Notification {
   organizerId String
   organizer   User     @relation("OrganizerNotifications", fields: [organizerId], references: [id])
 
-  eventId     String
-  event       Event    @relation(fields: [eventId], references: [id])
+  eventId     String?
+  event       Event?   @relation(fields: [eventId], references: [id])
 
   bookingId   String?  @unique
   booking     Booking? @relation(fields: [bookingId], references: [id])

@@ -45,8 +45,8 @@ export async function GET() {
         }),
         prisma.notification.count({
           where: {
-            userId: organizerId,
-            isRead: false,
+            organizerId,
+            read: false,
           },
         }),
         prisma.event.findMany({
@@ -54,21 +54,22 @@ export async function GET() {
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
-            title: true,
-            location: true,
-            isPublished: true,
+            name: true,
+            description: true,
+            venue: true,
             date: true,
+            posterUrl: true,
+            status: true,
           },
         }),
         prisma.notification.findMany({
-          where: { userId: organizerId },
+          where: { organizerId },
           orderBy: { createdAt: "desc" },
           take: 5,
           select: {
             id: true,
-            title: true,
             message: true,
-            isRead: true,
+            read: true,
             createdAt: true,
           },
         }),

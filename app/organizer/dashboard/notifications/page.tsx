@@ -9,7 +9,9 @@ type Notification = {
   message: string;
   read: boolean;
   createdAt: string;
-  event: { id: string; name: string };
+  // event is nullable — admin-deleted-event notices have no linked event
+  // (the event row was deleted, so there's nothing left to link to)
+  event: { id: string; name: string } | null;
   // booking is nullable — cancellation notifications have no linked booking
   // (the booking row was deleted when the attendee cancelled)
   booking: {
@@ -93,14 +95,18 @@ export default function NotificationsPage() {
         <div style={styles.list}>
           {notifications.map((n) => {
             // Booking notifications carry rich attendee/ticket data via n.booking.
-            // Cancellation notifications have booking === null — we just render
-            // the plain message string that was already written server-side.
-            const isCancellation = n.booking === null;
+            // Cancellation notifications have booking === null — render the plain message.
+            // Admin-removed-event notices have event === null AND booking === null — also plain message.
+            const isCancellation = n.booking === null && n.event !== null;
+            const isAdminRemoval = n.event === null;
+            const isPlainMessage = isCancellation || isAdminRemoval;
 
             return (
               <div key={n.id} style={{ ...styles.item, ...(n.read ? {} : styles.itemUnread) }}>
                 {/* Avatar */}
-                {isCancellation ? (
+                {isAdminRemoval ? (
+                  <div style={{ ...styles.avatar, background: "#fff7ed", color: "#c2410c" }} aria-hidden="true">⚠</div>
+                ) : isCancellation ? (
                   <div style={{ ...styles.avatar, background: "#fee2e2", color: "#dc2626" }} aria-hidden="true">✕</div>
                 ) : (
                   <div style={{ ...styles.avatar, background: avatarColor(n.booking!.attendee.name) }}>
@@ -110,13 +116,17 @@ export default function NotificationsPage() {
 
                 {/* Content */}
                 <div style={styles.itemContent}>
-                  {isCancellation ? (
+                  {isPlainMessage ? (
                     <p style={styles.itemText}>
                       {n.message}
-                      {" — "}
-                      <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
-                        view event
-                      </Link>
+                      {n.event && (
+                        <>
+                          {" — "}
+                          <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
+                            view event
+                          </Link>
+                        </>
+                      )}
                     </p>
                   ) : (
                     <p style={styles.itemText}>
@@ -124,14 +134,16 @@ export default function NotificationsPage() {
                       {" "}booked{" "}
                       <strong>{n.booking!.quantity} {n.booking!.ticketType.name}</strong>
                       {" "}ticket{n.booking!.quantity !== 1 ? "s" : ""} for{" "}
-                      <Link href={`/organizer/dashboard/events/${n.event.id}`} style={styles.eventLink}>
-                        {n.event.name}
+                      <Link href={`/organizer/dashboard/events/${n.event!.id}`} style={styles.eventLink}>
+                        {n.event!.name}
                       </Link>
                     </p>
                   )}
 
                   <p style={styles.itemMeta}>
-                    {isCancellation ? (
+                    {isAdminRemoval ? (
+                      <span style={styles.adminTag}>Removed by admin</span>
+                    ) : isCancellation ? (
                       <span style={styles.cancelledTag}>Cancelled</span>
                     ) : (
                       <>
@@ -189,6 +201,7 @@ const styles: Record<string, React.CSSProperties> = {
   itemMeta: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" as const, margin: 0 },
   amount: { fontSize: 12, fontWeight: 600, color: "#15803d", background: "#f0fdf4", padding: "1px 7px", borderRadius: 99 },
   cancelledTag: { fontSize: 12, fontWeight: 600, color: "#dc2626", background: "#fff5f5", padding: "1px 7px", borderRadius: 99 },
+  adminTag: { fontSize: 12, fontWeight: 600, color: "#c2410c", background: "#fff7ed", padding: "1px 7px", borderRadius: 99 },
   dot: { color: "#cbd5e1", fontSize: 12 },
   email: { fontSize: 12, color: "#94a3b8" },
   time: { fontSize: 12, color: "#94a3b8" },
