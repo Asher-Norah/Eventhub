@@ -31,8 +31,6 @@ model Event {
   name          String
   description   String
   venue         String
-  latitude      Float?
-  longitude     Float?
   date          DateTime
   posterUrl     String?
   status        EventStatus    @default(UPCOMING)
